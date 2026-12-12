@@ -7,7 +7,7 @@ import { schedule, audio, stopClicks, playMelody } from "./metronome.js";
 import { store, save } from "./store.js";
 import { pick, difficulty } from "./engine.js";
 import { handsSvg, handWords } from "./hands.js";
-import { buildRun, drawRun } from "./scale-exercise.js";
+import { buildRun, drawRun, stavesFor } from "./scale-exercise.js";
 
 // Tempo words for Lesson 5 (defined first: the lesson text uses them)
 const TEMPI = [
@@ -858,7 +858,7 @@ function runVisual(h, run) {
   const card = document.createElement("div");
   card.className = "card staff scale";
   h.appendChild(card);
-  drawRun(card, buildRun(run), { grand: run !== "rh" });
+  drawRun(card, buildRun(run), { staves: stavesFor(run) });
   const v = kbVisual(h, { lo: run === "rh" ? 57 : 46, hi: run === "lh" ? 62 : 74, labels: "c" });
   return { cleanup: () => v.cleanup() };
 }

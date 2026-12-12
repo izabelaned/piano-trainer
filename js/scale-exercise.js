@@ -36,6 +36,7 @@ export function buildRun(run) {
   return Array.from({ length: n }, (_, i) => ev(rh && rh[i], lh && lh[i]));
 }
 
+export const stavesFor = run => (run === "rh" ? "treble" : run === "lh" ? "bass" : "grand");
 const label = e => e.notes.map(n => n.key).filter((k, i, a) => a.indexOf(k) === i).join("+");
 
 // ---------- dynamics maths ----------
@@ -83,13 +84,15 @@ function velocityChart(vels, dyn) {
 }
 
 // ---------- drawing ----------
-export function drawRun(card, events, { grand }) {
+// staves: "treble" (right hand), "bass" (left hand) or "grand" (both hands)
+export function drawRun(card, events, { staves }) {
+  const grand = staves === "grand";
   card.innerHTML = "";
   const n = events.length, width = 70 + n * 38;
   const svg = svgEl(grand ? `0 30 ${width} 300` : `0 22 ${width} 160`);
   card.appendChild(svg);
   const top = el("g", {}, svg), bot = grand ? el("g", { transform: "translate(0 130)" }, svg) : null;
-  drawStaff(top, { x1: 8, x2: width - 6, clef: "treble" });
+  drawStaff(top, { x1: 8, x2: width - 6, clef: staves === "bass" ? "bass" : "treble" });
   if (grand) {
     drawStaff(bot, { x1: 8, x2: width - 6, clef: "bass" });
     el("line", { x1: 8, x2: 8, y1: yOf(8), y2: yOf(0) + 130, stroke: C.ink, "stroke-width": 2 }, svg);
@@ -97,7 +100,7 @@ export function drawRun(card, events, { grand }) {
   const groups = events.map((e, i) => {
     const x = 70 + i * 38, gs = [];
     e.notes.forEach(nt => {
-      const g = nt.clef === "bass" ? bot : top, map = nt.clef === "bass" ? BASS_BY_KEY : TREBLE_BY_KEY;
+      const g = nt.clef === "bass" && grand ? bot : top, map = nt.clef === "bass" ? BASS_BY_KEY : TREBLE_BY_KEY;
       gs.push(drawChord(g, [map[nt.key].step], x, { finger: nt.finger }));
     });
     return gs;
@@ -109,7 +112,7 @@ export function runScaleExercise(root, level, nav) {
   const es = exState(level.id);
   const [lo, hi] = SIZES[store.settings.size];
   const events = buildRun(level.run);
-  const grand = level.run !== "rh";
+  const staves = stavesFor(level.run);
   let cleanup = [], alive = true, roundId = 0, first = true;
 
   function startRound() {
@@ -135,7 +138,7 @@ export function runScaleExercise(root, level, nav) {
     q(".backmini").onclick = nav.home;
     q(".restart").onclick = startRound;
     q(".sub").innerHTML = level.hint || "";
-    const groups = drawRun(q(".card.staff"), events, { grand });
+    const groups = drawRun(q(".card.staff"), events, { staves });
     const fb = (cls, txt) => { const f = q(".feedback"); f.className = "feedback " + cls; f.innerHTML = txt; };
     const paint = (i, color) => groups[i].forEach(g => colorChord(g, color));
 
