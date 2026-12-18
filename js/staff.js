@@ -48,7 +48,7 @@ export function svgEl(viewBox, cls = "") {
 }
 
 // Chord / single note with classes so it can be recoloured later.
-export function drawChord(svg, steps, x, { color = "#1d1b18", stem = true, finger = null } = {}) {
+export function drawChord(svg, steps, x, { color = "#1d1b18", stem = true, finger = null, below = false } = {}) {
   const g = el("g", { class: "chord" }, svg);
   const lo = Math.min(...steps), hi = Math.max(...steps);
   for (let s = -2; s >= lo; s -= 2) el("line", { x1: x - 14, x2: x + 14, y1: yOf(s), y2: yOf(s), stroke: "#1d1b18", "stroke-width": 1.2 }, g);
@@ -60,12 +60,20 @@ export function drawChord(svg, steps, x, { color = "#1d1b18", stem = true, finge
     else el("line", { class: "stem", x1: x - 6.8, x2: x - 6.8, y1: yOf(hi) + 1, y2: yOf(lo) + 36, stroke: color, "stroke-width": 1.5 }, g);
   }
   if (finger != null) {
-    const fs = Array.isArray(finger) ? finger : [finger];   // given low note first: bottom number = bottom note
-    const y = Math.min(stem && up ? yOf(hi) - 44 : yOf(hi) - 14, 62);
-    fs.forEach((f, i) => {
-      const t = el("text", { x, y: y - i * 13, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#3d5a80", class: "finger" }, g);
-      t.textContent = f;
-    });
+    // given low note first; stacked so the top number belongs to the top note.
+    // Piano convention: right hand (treble) fingering above the staff, left hand (bass) below it.
+    const fs = Array.isArray(finger) ? finger : [finger];
+    if (below) {
+      const y = Math.max(stem && !up ? yOf(lo) + 48 : yOf(lo) + 20, yOf(0) + 20);
+      [...fs].reverse().forEach((f, i) => {
+        el("text", { x, y: y + i * 13, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#3d5a80", class: "finger" }, g).textContent = f;
+      });
+    } else {
+      const y = Math.min(stem && up ? yOf(hi) - 44 : yOf(hi) - 14, 62);
+      fs.forEach((f, i) => {
+        el("text", { x, y: y - i * 13, "text-anchor": "middle", "font-size": 13, "font-weight": 700, fill: "#3d5a80", class: "finger" }, g).textContent = f;
+      });
+    }
   }
   return g;
 }
@@ -92,9 +100,10 @@ export function drawMeasure(svg, elems, { timeSig = false, width = 300, clef = t
   drawStaff(svg, { x1: 6, x2: width - 6, clef });
   const x0 = timeSig ? 100 : 82;
   if (timeSig) drawTimeSig(svg, 66);
-  if (elems.length === 1) return [drawChord(svg, elems[0].steps, (x0 + width) / 2 + 10, { finger: elems[0].finger })];
+  const below = clef === "bass";
+  if (elems.length === 1) return [drawChord(svg, elems[0].steps, (x0 + width) / 2 + 10, { finger: elems[0].finger, below })];
   const end = width - 26, dx = (end - x0) / elems.length;
-  const groups = elems.map((e, i) => drawChord(svg, e.steps, x0 + dx * (i + 0.45), { finger: e.finger }));
+  const groups = elems.map((e, i) => drawChord(svg, e.steps, x0 + dx * (i + 0.45), { finger: e.finger, below }));
   // in 4/4 every 4 notes make a bar
   if (timeSig) for (let i = 4; i < elems.length; i += 4) drawBar(svg, x0 + dx * (i - 0.08));
   drawBar(svg, width - 12, true);

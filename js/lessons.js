@@ -546,7 +546,8 @@ export const LESSONS = [
       {
         title: "Left-hand finger numbers",
         html: `<p>The left hand uses the same numbers — <b>1 = thumb … 5 = pinky</b> — but it's mirrored on the keyboard: the <b>pinky (5) plays the lowest note</b> and the <b>thumb (1) the highest</b>.</p>
-               <p>So going up a five-finger position, the left hand counts <b>5 4 3 2 1</b>.</p>`,
+               <p>So going up a five-finger position, the left hand counts <b>5 4 3 2 1</b>.</p>
+               <p>In piano music the left hand's numbers are written <b>below the bass staff</b> (the right hand's go above the treble staff).</p>`,
         visual: h => staffAndKb(h, { elems: ["C3", "D3", "E3", "F3", "G3"].map((k, i) => ({ keys: [k], finger: 5 - i })), mark: [48, 50, 52, 53, 55], clef: "bass" }),
       },
       {
@@ -568,9 +569,9 @@ export const LESSONS = [
       },
     ],
     levels: [
-      { id: "8.1", type: "staff", clef: "bass", hand: "L", title: "With fingering", desc: "One note at a time, the finger number written above it.", tasks: 12,
+      { id: "8.1", type: "staff", clef: "bass", hand: "L", title: "With fingering", desc: "One note at a time, the finger number written below it.", tasks: 12,
         make: ctx => singleTask(ctx, true), itemKeys: () => LKEYS },
-      { id: "8.2", type: "staff", clef: "bass", hand: "L", title: "Five-finger positions", desc: "4 notes in C or G position, fingers written above.", tasks: 6,
+      { id: "8.2", type: "staff", clef: "bass", hand: "L", title: "Five-finger positions", desc: "4 notes in C or G position, fingers written below.", tasks: 6,
         make: ctx => phraseTask(ctx, ["C3", "G2"]), itemKeys: () => LKEYS },
       { id: "8.3", type: "staff", clef: "bass", hand: "L", title: "Read ahead", desc: "4 notes with steps and leaps; fingers written only where the hand moves.", tasks: 6,
         make: ctx => leapTask(ctx), itemKeys: () => LKEYS },
@@ -619,7 +620,7 @@ export const LESSONS = [
       { id: "9.1", type: "scale", run: "rh", title: "Right hand", desc: "C4 up to C5 and back — thumb under on F, 3 over on E.", pass: { maxMs: 2000 },
         hint: "Right hand · fingers written above the notes" },
       { id: "9.2", type: "scale", run: "lh", title: "Left hand", desc: "C3 up to C4 and back — 3 over on A, thumb under on G.", pass: { maxMs: 2000 },
-        hint: "Left hand · fingers written above the notes" },
+        hint: "Left hand · fingers written below the notes" },
       { id: "9.3", type: "scale", run: "both", title: "Hands together", desc: "Left hand from C3, right hand from C4, up and down together.", pass: { maxMs: 2000 },
         hint: "Both hands, each pair of notes together" },
       { id: "9.4", type: "scale", run: "contrary", title: "Contrary motion", desc: "Both thumbs on middle C, hands move apart and back.", pass: { maxMs: 2000 },
@@ -822,7 +823,7 @@ function dyadTask(ctx, count) {
     elems.push({ keys: [P.keys[a], P.keys[b]], item: P.keys[a] + "+" + P.keys[b], finger: [P.f(a, st.p), P.f(b, st.p)] });
   }
   return { pos: { thumb: st.p, moved, fingers: fingerMap(P, st.p) }, elems,
-    sub: `Thumb on <b>${P.thumb(st.p)}</b> · both notes together, fingers written above` };
+    sub: `Thumb on <b>${P.thumb(st.p)}</b> · both notes together, fingers written ${P.hand === "L" ? "below" : "above"}` };
 }
 
 // 4.1: one note per bar, played on all 4 beats — pure timing, nothing else to think about.
@@ -887,7 +888,7 @@ function staffAndKb(h, { notes = null, elems = null, timeSig = false, mark = [],
   let groups = [];
   const drawElems = list => {
     card.innerHTML = "";
-    const svg = svgEl("0 0 300 180");
+    const svg = svgEl(clef === "bass" ? "0 20 300 180" : "0 0 300 180");
     card.appendChild(svg);
     groups = drawMeasure(svg, list.map(e => ({ steps: e.keys.map(k => MAP[k].step), finger: e.finger })), { timeSig, clef });
   };

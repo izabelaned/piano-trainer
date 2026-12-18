@@ -89,7 +89,7 @@ export function drawRun(card, events, { staves }) {
   const grand = staves === "grand";
   card.innerHTML = "";
   const n = events.length, width = 70 + n * 38;
-  const svg = svgEl(grand ? `0 30 ${width} 300` : `0 22 ${width} 160`);
+  const svg = svgEl(grand ? `0 30 ${width} 310` : staves === "bass" ? `0 40 ${width} 150` : `0 22 ${width} 160`);
   card.appendChild(svg);
   const top = el("g", {}, svg), bot = grand ? el("g", { transform: "translate(0 130)" }, svg) : null;
   drawStaff(top, { x1: 8, x2: width - 6, clef: staves === "bass" ? "bass" : "treble" });
@@ -101,7 +101,7 @@ export function drawRun(card, events, { staves }) {
     const x = 70 + i * 38, gs = [];
     e.notes.forEach(nt => {
       const g = nt.clef === "bass" && grand ? bot : top, map = nt.clef === "bass" ? BASS_BY_KEY : TREBLE_BY_KEY;
-      gs.push(drawChord(g, [map[nt.key].step], x, { finger: nt.finger }));
+      gs.push(drawChord(g, [map[nt.key].step], x, { finger: nt.finger, below: nt.clef === "bass" }));
     });
     return gs;
   });

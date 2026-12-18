@@ -62,7 +62,7 @@ export function runStaffExercise(root, level, nav) {
     let task, groups, idx, tLast, curErrs, curSaid, locked = true, beatState = null;
 
     function draw() {
-      const svg = svgEl("0 22 300 148");
+      const svg = svgEl(level.clef === "bass" ? "0 30 300 165" : "0 22 300 148");
       const card = q(".card.staff"); card.innerHTML = ""; card.appendChild(svg);
       groups = drawMeasure(svg, task.elems.map(e => ({ steps: e.keys.map(k => MAP[k].step), finger: e.finger })), { timeSig: tempo, clef: level.clef || true });
     }
