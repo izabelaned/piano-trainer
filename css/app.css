@@ -310,3 +310,9 @@ body.midi-on .level.rec .sc { display:block !important; margin:4px 0 0; color:va
 .velmeter > div { height:100%; width:0; background:linear-gradient(90deg, #9cc9ad, #e9a23b, #c0392b); transition:width .12s; }
 .velnum { font-weight:700; font-size:1.1rem; }
 .velchart { width:100%; max-width:360px; display:block; margin-top:6px; }
+/* private lesson */
+.lesson .lbtns { display:flex; gap:6px; align-items:center; }
+.lesson.private form.unlock { display:flex; gap:8px; margin-top:10px; }
+.lesson.private form.unlock input { flex:1; min-width:0; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; color:inherit; }
+.lesson.private .remember { display:flex; gap:6px; align-items:center; margin-top:8px; font-size:.85rem; }
+.lesson.private .unlockmsg { margin-top:6px; min-height:1em; }

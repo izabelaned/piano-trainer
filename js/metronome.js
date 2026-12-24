@@ -42,11 +42,11 @@ export function schedule(n, bpm) {
 }
 
 // A soft piano-like tone (for tempo examples).
-function tone(c, t, midi, dur) {
+function tone(c, t, midi, dur, vol = 0.35) {
   const f = 440 * Math.pow(2, (midi - 69) / 12);
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   g.connect(c.destination);
   [[1, "triangle"], [2, "sine"]].forEach(([mult, type]) => {
@@ -68,4 +68,17 @@ export function playMelody(midis, bpm) {
   for (let i = 0; i < 4 + midis.length; i++) click(c, t0 + i * beat, i % 4 === 0);
   midis.forEach((m, i) => tone(c, t0 + (4 + i) * beat, m, Math.min(1.2, beat * 0.95)));
   return { t0Perf: t0 * 1000 + (performance.now() - c.currentTime * 1000), beatMs };
+}
+
+// Notes with real rhythm: [{ midi, at, dur }] in sixteenths. Optional count-in clicks (one bar).
+// Returns time 0 of the first note in performance.now() time and the length of a sixteenth in ms.
+export function playScore(notes, bpm, { countIn = false } = {}) {
+  const sixMs = 60000 / bpm / 4;
+  const c = audio();
+  if (!c) return { t0Perf: performance.now() + 300, sixMs };
+  const six = sixMs / 1000, lead = countIn ? 16 * six : 0;
+  const t0 = c.currentTime + 0.3 + lead;
+  if (countIn) for (let i = 0; i < 4; i++) click(c, t0 - lead + i * 4 * six, i === 0);
+  notes.forEach(n => tone(c, t0 + n.at * six, n.midi, Math.max(0.15, n.dur * six * 0.95), 0.2));
+  return { t0Perf: t0 * 1000 + (performance.now() - c.currentTime * 1000), sixMs };
 }

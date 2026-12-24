@@ -5,6 +5,7 @@ import { SIZES, nameOf, midiOf, TREBLE_BY_KEY, BASS_BY_KEY } from "./music.js";
 import { Keyboard } from "./keyboard.js";
 import { onNote, onMidiStatus, midiStatusText } from "./input.js";
 import { svgEl, el, drawStaff, drawChord, colorChord, yOf } from "./staff.js";
+import { audio, stopClicks, playScore } from "./metronome.js";
 import { finishRound } from "./engine.js";
 import { renderResults } from "./results.js";
 import { startGate } from "./countdown.js";
@@ -88,7 +89,7 @@ function velocityChart(vels, dyn) {
 export function drawRun(card, events, { staves }) {
   const grand = staves === "grand";
   card.innerHTML = "";
-  const n = events.length, width = 70 + n * 38;
+  const n = events.length, dx = n > 18 ? 32 : 38, width = 70 + n * dx;
   const svg = svgEl(grand ? `0 30 ${width} 310` : staves === "bass" ? `0 40 ${width} 150` : `0 22 ${width} 160`);
   card.appendChild(svg);
   const top = el("g", {}, svg), bot = grand ? el("g", { transform: "translate(0 130)" }, svg) : null;
@@ -98,10 +99,19 @@ export function drawRun(card, events, { staves }) {
     el("line", { x1: 8, x2: 8, y1: yOf(8), y2: yOf(0) + 130, stroke: C.ink, "stroke-width": 2 }, svg);
   }
   const groups = events.map((e, i) => {
-    const x = 70 + i * 38, gs = [];
-    e.notes.forEach(nt => {
-      const g = nt.clef === "bass" && grand ? bot : top, map = nt.clef === "bass" ? BASS_BY_KEY : TREBLE_BY_KEY;
-      gs.push(drawChord(g, [map[nt.key].step], x, { finger: nt.finger, below: nt.clef === "bass" }));
+    const x = 70 + i * dx, gs = [];
+    if (e.bar) {                                     // bar line between the two parts of a piece
+      const bx = x - dx / 2;
+      el("line", { x1: bx, x2: bx, y1: yOf(8), y2: yOf(0), stroke: C.ink, "stroke-width": 1.2 }, top);
+      if (grand) el("line", { x1: bx, x2: bx, y1: yOf(8), y2: yOf(0), stroke: C.ink, "stroke-width": 1.2 }, bot);
+    }
+    // notes of the same hand form one chord (one stem, fingers stacked low to high)
+    ["treble", "bass"].forEach(clef => {
+      const ns = e.notes.filter(nt => nt.clef === clef);
+      if (!ns.length) return;
+      const g = clef === "bass" && grand ? bot : top, map = clef === "bass" ? BASS_BY_KEY : TREBLE_BY_KEY;
+      const fs = ns.map(nt => nt.finger);
+      gs.push(drawChord(g, ns.map(nt => map[nt.key].step), x, { finger: fs.length > 1 ? fs : fs[0], below: clef === "bass" }));
     });
     return gs;
   });
@@ -111,8 +121,9 @@ export function drawRun(card, events, { staves }) {
 export function runScaleExercise(root, level, nav) {
   const es = exState(level.id);
   const [lo, hi] = SIZES[store.settings.size];
-  const events = buildRun(level.run);
-  const staves = stavesFor(level.run);
+  const piece = !!level.events;                     // Lesson 10: a section of a real piece
+  const events = piece ? level.events() : buildRun(level.run);
+  const staves = piece ? level.staves : stavesFor(level.run);
   let cleanup = [], alive = true, roundId = 0, first = true;
 
   function startRound() {
@@ -126,6 +137,7 @@ export function runScaleExercise(root, level, nav) {
         <div class="side">
           <div class="sub center"></div>
           <div class="feedback">&nbsp;</div>
+          ${piece ? `<button class="mini listen">▶ Listen (real rhythm)</button>` : ""}
           ${level.dyn ? `<div class="velbox"><div class="muted">Loudness</div><div class="velmeter"><div></div></div><div class="vellive"></div></div>` : ""}
         </div>
       </div>
@@ -138,6 +150,10 @@ export function runScaleExercise(root, level, nav) {
     q(".backmini").onclick = nav.home;
     q(".restart").onclick = startRound;
     q(".sub").innerHTML = level.hint || "";
+    if (piece) {
+      q(".listen").onclick = () => { audio(); stopClicks(); playScore(level.score(), level.bpm || 60); };
+      cleanup.push(stopClicks);
+    }
     const groups = drawRun(q(".card.staff"), events, { staves });
     const fb = (cls, txt) => { const f = q(".feedback"); f.className = "feedback " + cls; f.innerHTML = txt; };
     const paint = (i, color) => groups[i].forEach(g => colorChord(g, color));
@@ -166,7 +182,7 @@ export function runScaleExercise(root, level, nav) {
         if (hits.size < e.midis.length) return;
         const vs = [...hits.values()].filter(v => v != null);
         round.vels.push(vs.length ? mean(vs) : null);
-        round.log.push({ item: label(e) + (round.i < events.length / 2 ? " ↑" : " ↓"), ms: now - tLast, errs: curErrs, said: curSaid });
+        round.log.push({ item: label(e) + (piece ? ` · part ${e.part}` : round.i < events.length / 2 ? " ↑" : " ↓"), ms: now - tLast, errs: curErrs, said: curSaid });
         paint(round.i, curErrs ? C.bad : C.ok);
         events[round.i].midis.forEach(x => kb.state[x] === "hint" && kb.set(x, null));
         if (level.dyn) q(".vellive").innerHTML = velocityChart(round.vels.concat(Array(events.length - round.vels.length).fill(null)), level.dyn);
@@ -191,7 +207,8 @@ export function runScaleExercise(root, level, nav) {
         extraInsights: () => {
           const out = [];
           const slow = round.log.slice(1).sort((a, b) => b.ms - a.ms)[0];
-          if (slow) out.push(`The longest pause was before <b>${slow.item}</b> — ${level.run === "lh" ? "that's often where the 3rd finger crosses over the thumb" : "that's often where the thumb passes under"}.`);
+          if (slow && piece) out.push(`The longest pause was before <b>${slow.item}</b> — play just that spot a few times slowly, then the notes around it.`);
+          else if (slow) out.push(`The longest pause was before <b>${slow.item}</b> — ${level.run === "lh" ? "that's often where the 3rd finger crosses over the thumb" : "that's often where the thumb passes under"}.`);
           if (level.dyn && vels.some(v => v != null)) out.push(velocityChart(vels, level.dyn));
           else if (vels.some(v => v != null)) out.push(`Loudness spread: ±${Math.round(sd(vels.filter(v => v != null)))} (lower = more even).`);
           return out;

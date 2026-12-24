@@ -1,5 +1,6 @@
 import { store, save, exState } from "./store.js";
-import { LESSONS } from "./lessons.js";
+import { LESSONS, privateLesson } from "./lessons.js";
+import { hasPrivateFile, unlock, unlockRemembered, forget } from "./private.js";
 import { runKeysExercise } from "./keys-exercise.js";
 import { runNotesExercise } from "./notes-exercise.js";
 import { runStaffExercise } from "./staff-exercise.js";
@@ -13,7 +14,22 @@ let cleanup = null;
 function clear() { if (cleanup) { cleanup(); cleanup = null; } }
 
 // ---------- levels: order, criteria, locking ----------
-const ALL = LESSONS.flatMap(L => L.levels.map(lv => ({ L, lv })));
+let ALL = LESSONS.flatMap(L => L.levels.map(lv => ({ L, lv })));
+
+// ---------- private lesson: encrypted, opened with a password ----------
+const privFile = await hasPrivateFile();
+function addPrivate(data) {
+  if (LESSONS.some(L => L.private)) return;
+  LESSONS.push(privateLesson(data));
+  ALL = LESSONS.flatMap(L => L.levels.map(lv => ({ L, lv })));
+}
+function removePrivate() {
+  const i = LESSONS.findIndex(L => L.private);
+  if (i >= 0) LESSONS.splice(i, 1);
+  ALL = LESSONS.flatMap(L => L.levels.map(lv => ({ L, lv })));
+}
+const remembered = privFile ? await unlockRemembered() : null;
+if (remembered) addPrivate(remembered);
 
 function criteriaFor(lv) {
   let base;
@@ -105,7 +121,8 @@ function home() {
     const seen = store.lessonSeen[L.id];
     html += `<section class="lesson card ${L.comingSoon ? "soon" : ""}">
       <div class="lhead"><div><div class="lnum">Lesson ${L.id}</div><div class="ltitle">${L.title}</div></div>
-      ${L.comingSoon ? `<span class="badge">Coming soon</span>` : `<button class="mini ${seen ? "" : "accent"}" data-lesson="${L.id}">${seen ? "Review lesson" : "Start lesson"}</button>`}</div>
+      <span class="lbtns">${L.private ? `<button class="mini" data-act="lock" title="Lock again on this device">🔒 Lock</button>` : ""}
+      ${L.comingSoon ? `<span class="badge">Coming soon</span>` : `<button class="mini ${seen ? "" : "accent"}" data-lesson="${L.id}">${seen ? "Review lesson" : "Start lesson"}</button>`}</span></div>
       <div class="muted">${L.blurb}</div>`;
     if (L.levels.length) {
       html += `<div class="levels">`;
@@ -125,7 +142,28 @@ function home() {
     }
     html += `</section>`;
   });
+  if (privFile && !LESSONS.some(L => L.private)) {
+    html += `<section class="lesson card private">
+      <div class="lhead"><div><div class="lnum">Lesson 10</div><div class="ltitle">🔒 Private</div></div></div>
+      <form class="unlock"><input type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+      <button class="mini accent" type="submit">Unlock</button></form>
+      <label class="muted remember"><input type="checkbox" checked> Remember on this device</label>
+      <div class="muted unlockmsg"></div></section>`;
+  }
   v.innerHTML = html;
+  const form = v.querySelector("form.unlock");
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    const msg = v.querySelector(".unlockmsg"), pw = form.querySelector("input").value;
+    if (!pw) return;
+    msg.textContent = "Unlocking…";
+    const data = await unlock(pw, v.querySelector(".remember input").checked);
+    if (!data) { msg.textContent = "Wrong password."; form.querySelector("input").select(); return; }
+    addPrivate(data);
+    home();
+  };
+  const lockBtn = v.querySelector('[data-act="lock"]');
+  if (lockBtn) lockBtn.onclick = () => { forget(); removePrivate(); home(); };
   v.querySelectorAll("[data-lesson]").forEach(b => b.onclick = () => lessonSteps(LESSONS.find(l => l.id === b.dataset.lesson), 0));
   v.querySelectorAll("[data-level]").forEach(b => b.onclick = () => {
     const id = b.dataset.level;

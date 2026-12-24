@@ -3,11 +3,12 @@ import { LETTERS, SIZES, MIDDLE_C, TREBLE, BASS, byClef, keysOfLetter, nameOf, i
 import { Keyboard } from "./keyboard.js";
 import { onNote, connectMidi, onMidiStatus, midiStatusText } from "./input.js";
 import { drawStaff, drawNote, svgEl, el, yOf, drawMeasure, colorChord } from "./staff.js";
-import { schedule, audio, stopClicks, playMelody } from "./metronome.js";
+import { schedule, audio, stopClicks, playMelody, playScore } from "./metronome.js";
 import { store, save } from "./store.js";
 import { pick, difficulty } from "./engine.js";
 import { handsSvg, handWords } from "./hands.js";
 import { buildRun, drawRun, stavesFor } from "./scale-exercise.js";
+import { makePiece, staffFor } from "./piece.js";
 
 // Tempo words for Lesson 5 (defined first: the lesson text uses them)
 const TEMPI = [
@@ -634,6 +635,52 @@ export const LESSONS = [
     ],
   },
 ];
+
+// ---------- Private lesson (Lesson 10) ----------
+// Built from the decrypted private lesson file; see private.js and piece.js.
+export function privateLesson(data) {
+  const piece = makePiece(data);
+  const hints = { R: "Right hand · fingers above the notes", L: "Left hand · fingers below the notes",
+    both: "Both hands · notes above each other go together" };
+  return {
+    id: "10", private: true, title: data.title, blurb: data.blurb,
+    steps: data.steps.map(st => ({
+      title: st.title,
+      html: st.html.replace("{hear}", st.hear ? `<button class="primary ghost" data-act="hear">${st.hear}</button>` : ""),
+      visual: (h, root) => pieceVisual(h, root, piece, st.hands, st.parts),
+    })),
+    levels: data.levels.map(([hands, parts, title, desc], i) => ({
+      id: "10." + (i + 1), type: "scale", title, desc, hint: hints[hands], staves: staffFor(hands), bpm: piece.bpm,
+      pass: { maxMs: 2000 }, events: () => piece.events(hands, parts), score: () => piece.score(hands, parts),
+    })),
+  };
+}
+
+// The section on the staff (with fingering) and a "Hear it" button that plays it in rhythm, lighting each note.
+function pieceVisual(h, root, piece, hands, parts) {
+  const card = document.createElement("div");
+  card.className = "card staff scale";
+  h.appendChild(card);
+  const events = piece.events(hands, parts);
+  const groups = drawRun(card, events, { staves: staffFor(hands) });
+  const v = kbVisual(h, { lo: hands === "R" ? 57 : 43, hi: hands === "L" ? 62 : 74, labels: "c" });
+  const start = (Math.min(...parts) - 1) * 16, end = parts.length * 16;
+  let raf = null;
+  const btn = root.querySelector('[data-act="hear"]');
+  if (btn) btn.onclick = () => {
+    audio(); stopClicks(); cancelAnimationFrame(raf);
+    const { t0Perf, sixMs } = playScore(piece.score(hands, parts), piece.bpm);
+    const tick = () => {
+      const t = (performance.now() - t0Perf) / sixMs;
+      let cur = -1;
+      events.forEach((e, i) => { if (e.at - start <= t) cur = i; });
+      groups.forEach((gs, i) => gs.forEach(g => colorChord(g, i === cur && t < end ? "#3d5a80" : "#1d1b18")));
+      if (t < end) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  };
+  return { cleanup: () => { cancelAnimationFrame(raf); stopClicks(); v.cleanup(); } };
+}
 
 // ---------- Lesson 5 helpers ----------
 const EXAMPLE = ["C4", "D4", "E4", "F4", "G4", "F4", "E4", "D4"];
