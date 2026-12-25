@@ -17,14 +17,14 @@ export function makePiece(data) {
 
   // Events for the exercise: notes that start together are played together.
   function events(hands, parts) {
-    const notes = pick(hands, parts).flatMap(n => n.keys.map((k, i) => ({ at: n.at, key: k, finger: n.finger[i], clef: n.clef })));
+    const notes = pick(hands, parts).flatMap(n => n.keys.map((k, i) => ({ at: n.at, dur: n.dur, key: k, finger: n.finger[i], clef: n.clef })));
     const times = [...new Set(notes.map(n => n.at))].sort((a, b) => a - b);
     return times.map((at, i) => {
       const ns = notes.filter(n => n.at === at).sort((a, b) => midiOfKey(a.key) - midiOfKey(b.key));
       return {
         at, part: partOf(at),
         bar: i > 0 && partOf(times[i - 1]) !== partOf(at),             // bar line before this event
-        notes: ns.map(n => ({ key: n.key, finger: n.finger, clef: n.clef })),
+        notes: ns.map(n => ({ key: n.key, finger: n.finger, clef: n.clef, dur: n.dur })),
         midis: [...new Set(ns.map(n => midiOfKey(n.key)))],
       };
     });

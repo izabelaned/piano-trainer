@@ -79,7 +79,7 @@ export function drawChord(svg, steps, x, { color = "#1d1b18", stem = true, finge
 }
 
 export function colorChord(g, color) {
-  g.querySelectorAll(".head").forEach(e => e.setAttribute("fill", color));
+  g.querySelectorAll(".head").forEach(e => e.setAttribute(e.classList.contains("hollow") ? "stroke" : "fill", color));
   g.querySelectorAll(".stem").forEach(e => e.setAttribute("stroke", color));
 }
 

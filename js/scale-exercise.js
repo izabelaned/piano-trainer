@@ -6,6 +6,7 @@ import { Keyboard } from "./keyboard.js";
 import { onNote, onMidiStatus, midiStatusText } from "./input.js";
 import { svgEl, el, drawStaff, drawChord, colorChord, yOf } from "./staff.js";
 import { audio, stopClicks, playScore } from "./metronome.js";
+import { drawRhythm } from "./notation.js";
 import { finishRound } from "./engine.js";
 import { renderResults } from "./results.js";
 import { startGate } from "./countdown.js";
@@ -87,6 +88,7 @@ function velocityChart(vels, dyn) {
 // ---------- drawing ----------
 // staves: "treble" (right hand), "bass" (left hand) or "grand" (both hands)
 export function drawRun(card, events, { staves }) {
+  if (events[0]?.notes[0]?.dur != null) return drawRhythm(card, events, { staves });   // a piece: real note values
   const grand = staves === "grand";
   card.innerHTML = "";
   const n = events.length, dx = n > 18 ? 32 : 38, width = 70 + n * dx;
@@ -137,7 +139,7 @@ export function runScaleExercise(root, level, nav) {
         <div class="side">
           <div class="sub center"></div>
           <div class="feedback">&nbsp;</div>
-          ${piece ? `<button class="mini listen">▶ Listen (real rhythm)</button>` : ""}
+          ${piece ? `<div><button class="mini listen">▶ Listen</button> <button class="mini listen slow">▶ Slow</button></div>` : ""}
           ${level.dyn ? `<div class="velbox"><div class="muted">Loudness</div><div class="velmeter"><div></div></div><div class="vellive"></div></div>` : ""}
         </div>
       </div>
@@ -151,7 +153,9 @@ export function runScaleExercise(root, level, nav) {
     q(".restart").onclick = startRound;
     q(".sub").innerHTML = level.hint || "";
     if (piece) {
-      q(".listen").onclick = () => { audio(); stopClicks(); playScore(level.score(), level.bpm || 60); };
+      root.querySelectorAll(".listen").forEach(btn => btn.onclick = () => {
+        audio(); stopClicks(); playScore(level.score(), (level.bpm || 60) * (btn.classList.contains("slow") ? 0.7 : 1));
+      });
       cleanup.push(stopClicks);
     }
     const groups = drawRun(q(".card.staff"), events, { staves });
